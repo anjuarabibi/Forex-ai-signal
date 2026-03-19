@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Forex Signal PRO</title>
+  <script src="https://s3.tradingview.com/tv.js"></script>
+</head>
+
+<body style="background:black; color:white; font-family:sans-serif;">
+
+<h2>📊 EUR/JPY AI SIGNAL PRO</h2>
+
+<div id="tv_chart"></div>
+
+<h3 id="signal">Signal: Loading...</h3>
+
+<script>
+// TradingView Chart
+new TradingView.widget({
+  "container_id": "tv_chart",
+  "symbol": "FX:EURJPY",
+  "interval": "1",
+  "theme": "dark",
+  "height": 400,
+  "width": "100%"
+});
+</script>
+
+<script>
+const API_KEY = "9448a0beb7e54fc4aa6c578aa19d416f";
+
+async function getData() {
+
+  let res = await fetch(
+    `https://api.twelvedata.com/time_series?symbol=EUR/JPY&interval=1min&outputsize=50&apikey=${API_KEY}`
+  );
+
+  let data = await res.json();
+
+  if (!data.values) {
+    document.getElementById("signal").innerText = "API Error!";
+    return;
+  }
+
+  let prices = data.values.map(v => parseFloat(v.close)).reverse();
+
+  calculateSignal(prices);
+}
+
+function calculateEMA(prices, period=50) {
+  let k = 2 / (period + 1);
+  let ema = prices[0];
+
+  for (let i = 1; i < prices.length; i++) {
+    ema = prices[i] * k + ema * (1 - k);
+  }
+
+  return ema;
+}
+
+function calculateRSI(prices, period=14) {
+  let gains = 0, losses = 0;
+
+  for (let i = 1; i <= period; i++) {
+    let diff = prices[i] - prices[i-1];
+    if (diff >= 0) gains += diff;
+    else losses -= diff;
+  }
+
+  if (losses === 0) return 100;
+
+  let rs = gains / losses;
+  return 100 - (100 / (1 + rs));
+}
+
+function calculateSignal(prices) {
+
+  let rsi = calculateRSI(prices);
+  let ema = calculateEMA(prices);
+
+  let currentPrice = prices[prices.length - 1];
+
+  let signal = "WAIT";
+
+  if (rsi < 30 && currentPrice > ema) {
+    signal = "BUY 📈";
+  }
+  else if (rsi > 70 && currentPrice < ema) {
+    signal = "SELL 📉";
+  }
+
+  document.getElementById("signal").innerText =
+    `RSI: ${rsi.toFixed(2)} | EMA: ${ema.toFixed(2)} → ${signal}`;
+}
+
+// Auto refresh every 60 sec
+setInterval(getData, 60000);
+getData();
+</script>
+
+</body>
+</html>
